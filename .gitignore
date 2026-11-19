@@ -1,0 +1,9 @@
+node_modules/
+dist/
+coverage/
+.demo/
+.scratch/
+*.tgz
+.DS_Store
+npm-debug*.log
+submitted.log

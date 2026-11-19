@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { LIMITS } from "../src/config.js";
+import { detectImagePaths } from "../src/detect.js";
+
+const detect = (text: string) => detectImagePaths(text, "/work", "/home/test");
+
+describe("local path detection", () => {
+  it("recognizes Pi clipboard paths and newline-separated raw Finder paths", () => {
+    expect(detect("Explain /tmp/pi-clipboard-123.png please")).toEqual(["/tmp/pi-clipboard-123.png"]);
+    expect(detect("/tmp/My photo 1.png\n/tmp/Another photo.JPG")).toEqual(["/tmp/My photo 1.png", "/tmp/Another photo.JPG"]);
+    expect(detect("/tmp/Alice's photo.png")).toEqual(["/tmp/Alice's photo.png"]);
+    expect(detect("/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Downloads/photo.jpg")).toEqual([
+      "/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Downloads/photo.jpg",
+    ]);
+    expect(detect("/tmp/first.png /tmp/second.png")).toEqual(["/tmp/first.png", "/tmp/second.png"]);
+  });
+
+  it("keeps literal quote characters in unquoted whole-line Finder paths", () => {
+    const root = "/Users/test/Pictures/";
+    for (const name of ['a "quoted" photo.jpg', '"quoted" photo.jpg', "Alice's friend's photo.jpg", 'a"q".png']) {
+      expect(detect(root + name)).toEqual([root + name]);
+    }
+    expect(detect('/tmp/"shell quoted photo.jpg"')).toEqual(['/tmp/shell quoted photo.jpg']);
+    expect(detect('/tmp/"quoted folder"/photo.jpg')).toEqual(['/tmp/quoted folder/photo.jpg']);
+    expect(detect('/tmp/a\\ b.jpg')).toEqual(['/tmp/a b.jpg']);
+    expect(detect('/tmp/first.jpg /tmp/second.jpg')).toEqual(['/tmp/first.jpg', '/tmp/second.jpg']);
+    expect(detect('/tmp/first.jpg second.jpg')).toEqual(['/tmp/first.jpg', '/work/second.jpg']);
+  });
+
+  it("handles the path shapes Linux terminals and file managers insert", () => {
+    expect(detect("'/home/test/Pictures/Screenshot from 2026-01-02.png'")).toEqual([
+      "/home/test/Pictures/Screenshot from 2026-01-02.png",
+    ]);
+    expect(detect("/home/test/Pictures/Screenshot\\ from\\ 2026-01-02.png")).toEqual([
+      "/home/test/Pictures/Screenshot from 2026-01-02.png",
+    ]);
+    expect(detect("file:///home/test/Pictures/Screenshot%20from.png")).toEqual(["/home/test/Pictures/Screenshot from.png"]);
+    expect(detect("'/home/test/a b.png' '/home/test/c d.jpg'")).toEqual(["/home/test/a b.png", "/home/test/c d.jpg"]);
+    expect(detect("compare '/home/test/a b.png' and note")).toEqual(["/home/test/a b.png"]);
+  });
+
+  it("supports quoted, shell-escaped, and dropped paths without evaluating shell syntax", () => {
+    expect(detect('"/tmp/My photo.png" \'/tmp/Other photo.jpeg\'')).toEqual(["/tmp/My photo.png", "/tmp/Other photo.jpeg"]);
+    expect(detect(String.raw`/tmp/My\ photo\ \(1\).png`)).toEqual(["/tmp/My photo (1).png"]);
+    expect(detect(String.raw`"/tmp/A \"quote\".png"`)).toEqual(['/tmp/A "quote".png']);
+    expect(detect(String.raw`'/tmp/it'\''s.png'`)).toEqual(["/tmp/it's.png"]);
+    expect(detect('`./picture.webp`')).toEqual(["/work/picture.webp"]);
+    expect(detect('"/tmp/unfinished.png')).toEqual([]);
+  });
+
+  it("quotes and deduplicates paths across CRLF-separated lines", () => {
+    const text = '  @"/tmp/My photo.png" /tmp/a.png\r\n\t/tmp/My photo.png  \r\n`./last.webp`';
+    expect(detect(text)).toEqual(["/tmp/My photo.png", "/tmp/a.png", "/work/last.webp"]);
+  });
+
+  it("recognizes paths in prose with apostrophes and preserves literal punctuation for lookup", () => {
+    expect(detect("What's in ./photo.png")).toEqual(["/work/photo.png"]);
+    expect(detect("Compare the files' ./photo.png, then other.jpg.")).toEqual(["/work/photo.png,", "/work/other.jpg."]);
+    expect(detect(`We’re comparing '/tmp/one photo.png' and @"./two photos.webp".`)).toEqual([
+      "/tmp/one photo.png", "/work/two photos.webp.",
+    ]);
+    expect(detect("/tmp/'quoted folder'/photo.png")).toEqual(["/tmp/quoted folder/photo.png"]);
+  });
+
+  it("normalizes @ references, relative paths, home paths, and local file URLs", () => {
+    expect(detect('@"./my image.png" ~/photo.gif ../image.webp image.jpeg')).toEqual([
+      "/work/my image.png", "/home/test/photo.gif", "/image.webp", "/work/image.jpeg",
+    ]);
+    expect(detect("file:///tmp/My%20photo.png file://localhost/tmp/other.png")).toEqual(["/tmp/My photo.png", "/tmp/other.png"]);
+    expect(detect("./extensionless /tmp/image.data")).toEqual(["/work/extensionless", "/tmp/image.data"]);
+  });
+
+  it("deduplicates paths, limits candidates, and rejects remote URLs and control characters", () => {
+    expect(detect("a.png ./a.png @a.png")).toEqual(["/work/a.png"]);
+    expect(detect("https://example.com/a.png file://remote/tmp/a.png data:image/png;base64,AAAA")).toEqual([]);
+    expect(detect("file:///tmp/a%00.png /tmp/a\u001b.png")).toEqual([]);
+    expect(detect("a".repeat(LIMITS.editorChars + 1))).toEqual([]);
+    expect(detect(Array.from({ length: 100 }, (_, n) => `${n}.png`).join(" "))).toHaveLength(LIMITS.candidates);
+    expect(detect("No local images here")).toEqual([]);
+  });
+});
