@@ -1,12 +1,22 @@
 # pi-img-preview
 
-Image previews directly inside the Pi editor, without relying on Kitty, iTerm2, or any terminal-specific graphics protocol. Image paths in the [Pi coding agent](https://pi.dev) editor become one-line labels above your draft. Open one preview at a time with **F8**, or click a label in Pi's fullscreen mode.
+**English** · [한국어](README-ko.md) · [日本語](README-ja.md) · [简体中文](README-zh-CN.md) · [Français](README-fr.md) · [Español](README-es.md) · [Português (Brasil)](README-pt-BR.md)
 
-**Status:** 0.1.0 is unreleased. Targets macOS and Linux with Node.js 22.19+; developed against Pi 1.5.2. Native Windows paths are not supported by this extension.
+Preview local images above the [Pi coding agent](https://pi.dev) editor without a terminal graphics protocol. Image paths in your draft appear as labels on a single row. Press **F8** to open a preview, or click a label in Pi's fullscreen mode.
 
-## Try it
+**Status:** 0.1.1 is published on npm. Targets macOS and Linux with Node.js 22.19+; developed against Pi 1.5.2. Native Windows paths are not supported by this extension.
 
-From a source checkout:
+## Install
+
+```sh
+pi install npm:pi-img-preview
+```
+
+Remove it with `pi remove npm:pi-img-preview`.
+
+### Try from source
+
+In the source directory, run:
 
 ```sh
 npm ci --ignore-scripts
@@ -20,7 +30,7 @@ pi -e ./dist/index.js
 
 1. Paste an image with Pi's existing **Ctrl+V**, drop a local image file into the terminal, or type its path.
 2. Press **F8** to open the first preview. Press it again for the next image, and once more after the last image to close it. On keyboards with media keys, use **Fn+F8** if needed.
-3. In fullscreen mode, you can also click a label to toggle it. When the labels are too wide for the terminal, `←` and `→` appear at the ends of the row and page through them. Pi's regular mode leaves the mouse to the terminal; use **F8** there.
+3. In fullscreen mode (`pi --tui-mode fullscreen`), click a label to open or close its preview. If there are more labels offscreen, click `←` or `→` at the edge of the row to see them. In regular mode, use **F8**.
 
 Illustration of the controls, with the image area omitted:
 
@@ -29,14 +39,14 @@ Illustration of the controls, with the image area omitted:
 ▾ landscape.png  ▸ portrait.png  ▸ with spaces.png  ▸ tiny.png
 ```
 
-Labels sit side by side in draft order, and only one preview is ever open. A row that does not fit is paged instead of stacking one row per image, so a longer draft never costs the preview a line:
+Labels follow draft order and stay on one row, even when you have to page through them. Only one preview can be open at a time:
 
 ```text
 [expanded image]
 ← ▸ portrait.png  ▾ with spaces.png  →
 ```
 
-Clicking `←` or `→` pages the labels; clicking a label opens it and clicking the open label closes it. Opening a label with **F8** pages it into view. Up to four images are shown, and previews use the available width and a fixed allowance for the editor and footer. Removing a path or submitting the draft clears its preview. The extension **never rewrites your draft or submission**. It does not read the clipboard or attach images to model requests.
+Up to four images get labels. When **F8** opens a preview, its label scrolls into view if needed. The preview fits the available width and leaves room for the editor and footer. Removing a path or submitting the draft clears its preview. The extension **never rewrites your draft or submission**. It does not read the clipboard or attach images to model requests.
 
 ### Path examples
 
@@ -51,29 +61,25 @@ Compare ./overview.png, then ./detail.png.
 './overview.png''./detail.png'
 ```
 
-Relative paths use the session working directory. Quote or shell-escape spaces in prose. Finder's unquoted absolute paths with spaces also work on their own lines. No shell commands, variable expansion, or globs are evaluated. If an image name ends in punctuation, the literal path is tried first. Only a missing path can fall back to the unpunctuated name.
+Relative paths are resolved from the session's working directory. When writing a path with spaces in a sentence, quote the whole path or escape each space with `\`. Unquoted absolute paths from Finder also work on a line by themselves. The extension does not run shell commands or expand variables or globs. If an image name ends in punctuation, the literal path is tried first. Only a missing path can fall back to the unpunctuated name.
 
 For the specific `comappleCloudDocs` spelling sometimes produced by a Finder drop, the preview may use the existing file under `com~apple~CloudDocs`. This recovery only affects the preview. Correct the path in your draft if Pi needs to read that file after submission. Remote URLs are never fetched; over SSH the path must exist on the machine running Pi.
 
 ### Missing preview?
 
-Wait for decoding, clear the draft, and run `/img-preview-status`. It reports whether the extension is enabled, the displayed image count, and the last decode result, including whether it used a fallback path. It does not include local paths or filenames.
+Give the preview time to decode. Save any draft text you want to keep, then run `/img-preview-status` from an empty editor. It reports whether the extension is enabled, how many images are listed, and the last decode result, including whether it used a fallback path. It does not include local paths or filenames.
 
-PNG, JPEG, static WebP, and the first GIF frame are supported by content. SVG, HEIC, animated WebP, and unsupported or unreadable files are skipped. JPEG EXIF orientation is not applied.
+The extension identifies image formats by file contents. It supports PNG, JPEG, static WebP, and the first frame of GIF files. SVG, HEIC, animated WebP, and unsupported or unreadable files are skipped. JPEG EXIF orientation is not applied.
 
 ## How it renders
 
-Every cell of a preview is one `▀` upper half block: its foreground colour carries the pixel above, its background colour the pixel below. Two SGR colour codes per cell, two image pixels per character, and an escape sequence only when the colour pair changes, so a 90-column terminal can show a 90x50 image without asking the terminal for anything beyond colour. There is no graphics protocol to negotiate and nothing to enable.
+The preview is colored text. Each `▀` upper half block uses its foreground color for the top pixel and its background color for the bottom pixel. The renderer sets both colors with an SGR escape sequence when the color pair changes. A 90×50-pixel preview takes 90 columns and 25 rows. All you need is a terminal with SGR color, a font that includes `▀` (U+2580), and enough space.
 
-That is also the compatibility story, because the only thing that varies is colour depth:
-
-| What the terminal reports | What a preview looks like |
+| Color mode | What a preview looks like |
 | --- | --- |
-| 24-bit colour (`COLORTERM=truecolor`, iTerm2, Kitty, WezTerm, Ghostty, VS Code, Windows Terminal, or `PI_TRUE_COLOR=1`) | close to the source file |
-| 256 colours only (Apple Terminal, `screen`/`tmux` without a truecolour hint, unrecognised terminals, or `PI_TRUE_COLOR=0`) | snapped to the xterm palette, so gradients band a little |
-| No colour (`NO_COLOR` or `TERM=dumb`) | previews stay off instead of printing colour noise |
-
-`PI_IMG_PREVIEW_COLOR=truecolor|256` overrides the detection, which is conservative on purpose: Apple Terminal is treated as 256 colours even where it reports more, and a multiplexer is not assumed to forward 24-bit colour. So a preview needs three things from a terminal: SGR colour, the `▀` glyph (U+2580, present in the usual monospaced fonts), and enough free rows and columns. Where one of those is missing you get a blank or flat-colour row rather than an image, and nothing else about Pi changes. A preview is ordinary coloured text, so it needs no terminal feature beyond SGR colour.
+| 24-bit color (`COLORTERM=truecolor`, iTerm2, Kitty, WezTerm, Ghostty, VS Code, Windows Terminal, or `PI_TRUE_COLOR=1`) | colors close to the original |
+| 256 colors (Apple Terminal, `screen`/`tmux` without a true-color hint, unrecognized terminals, or `PI_TRUE_COLOR=0`) | colors mapped to the xterm palette, which can make gradients look stepped |
+| No color (`NO_COLOR` or `TERM=dumb`) | previews disabled |
 
 ## Colors and transparency
 
@@ -82,11 +88,11 @@ That is also the compatibility story, because the only thing that varies is colo
 | `PI_IMG_PREVIEW_COLOR` | `auto` | `auto`, `truecolor`, `256` |
 | `PI_IMG_PREVIEW_BACKGROUND` | `#1e1e1e` | `#RRGGBB` |
 
-Color mode is detected conservatively: Apple Terminal and unknown terminals default to 256 colors. An explicit override takes precedence over Pi's `PI_TRUE_COLOR=0/1`. Set the background to match your terminal if transparent images look wrong, for example `PI_IMG_PREVIEW_BACKGROUND='#ffffff'` for a white profile. `NO_COLOR` or `TERM=dumb` disables previews.
+If auto-detection picks the wrong mode, set `PI_IMG_PREVIEW_COLOR=truecolor` or `PI_IMG_PREVIEW_COLOR=256`. Either setting takes precedence over Pi's `PI_TRUE_COLOR`. If transparent images look wrong, match the preview background to your terminal, for example `PI_IMG_PREVIEW_BACKGROUND='#ffffff'` for a white background. Setting `NO_COLOR` or `TERM=dumb` disables previews regardless of the selected color mode.
 
 ## Limits and development
 
-- Interactive TUI only. Draft changes are polled every 300 ms; decoding adds to that interval. No clipboard polling, file watchers, or timers in print, JSON, or RPC mode.
+- Interactive TUI only. The extension checks the draft every 300 ms; decoding adds latency. It does not poll the clipboard or watch files. In print, JSON, or RPC mode, it does not poll the draft.
 - Regular files up to 10 MiB and 16 million pixels. One Photon WASM worker at a time per session, with a 5-second decode deadline. Files are read only and changing files are discarded. These limits are safeguards, not a security sandbox.
 - Eight decoded rasters and up to 32 failed decodes are cached separately by path and file metadata. Scanning is limited to 32 candidate paths and drafts of at most 65,536 UTF-16 code units.
 
@@ -97,6 +103,6 @@ npm run demo
 npm pack --dry-run --ignore-scripts
 ```
 
-Tests use the compiled extension and worker. The demo creates synthetic fixtures and prints the current widget using the same renderer; it is not a screenshot of a Pi session. In a source checkout, see `docs/manual-testing.md` for the terminal acceptance checklist.
+`npm run demo` creates synthetic fixtures in `.demo/` and prints the widget using the same renderer; it does not run Pi. The source repository has the [verification guide](https://github.com/stellarsailor/pi-img-preview/blob/main/docs/verification.md) and the [terminal acceptance checklist](https://github.com/stellarsailor/pi-img-preview/blob/main/docs/manual-testing.md).
 
 [MIT](LICENSE). Image decoding uses [Photon](https://github.com/silvia-odwyer/photon), which is Apache-2.0 licensed. Label layout uses Pi's own TUI width utilities.

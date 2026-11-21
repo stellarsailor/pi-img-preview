@@ -1,6 +1,6 @@
 {
   "name": "pi-img-preview",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Local image previews above the Pi coding agent editor, opened by keyboard or mouse.",
   "type": "module",
   "license": "MIT",
@@ -29,6 +29,12 @@
     "dist/index.{js,js.map,d.ts}",
     "dist/src/{ansi,config,detect,finder,image,image-worker,metadata,preview,widget}.{js,js.map,d.ts}",
     "README.md",
+    "README-ko.md",
+    "README-ja.md",
+    "README-zh-CN.md",
+    "README-fr.md",
+    "README-es.md",
+    "README-pt-BR.md",
     "LICENSE",
     "CHANGELOG.md"
   ],
