@@ -25,7 +25,13 @@
       "import": "./dist/index.js"
     }
   },
-  "files": ["dist/index.*", "dist/src/", "README.md", "LICENSE", "CHANGELOG.md"],
+  "files": [
+    "dist/index.{js,js.map,d.ts}",
+    "dist/src/{ansi,config,detect,finder,image,image-worker,metadata,preview,widget}.{js,js.map,d.ts}",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "pi": {
     "extensions": ["./dist/index.js"]
   },
@@ -40,10 +46,12 @@
     "@silvia-odwyer/photon-node": "0.3.4"
   },
   "peerDependencies": {
-    "@earendil-works/pi-coding-agent": "*"
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.5.2",
+    "@earendil-works/pi-tui": "1.5.2",
     "@types/node": "22.19.19",
     "typescript": "5.9.3",
     "vitest": "4.1.12"

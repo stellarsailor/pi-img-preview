@@ -8,7 +8,7 @@ describe("local path detection", () => {
   it("recognizes Pi clipboard paths and newline-separated raw Finder paths", () => {
     expect(detect("Explain /tmp/pi-clipboard-123.png please")).toEqual(["/tmp/pi-clipboard-123.png"]);
     expect(detect("/tmp/My photo 1.png\n/tmp/Another photo.JPG")).toEqual(["/tmp/My photo 1.png", "/tmp/Another photo.JPG"]);
-    expect(detect("/tmp/Alice's photo.png")).toEqual(["/tmp/Alice's photo.png"]);
+    expect(detect("/tmp/Someone's photo.png")).toEqual(["/tmp/Someone's photo.png"]);
     expect(detect("/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Downloads/photo.jpg")).toEqual([
       "/Users/test/Library/Mobile Documents/com~apple~CloudDocs/Downloads/photo.jpg",
     ]);
@@ -17,7 +17,7 @@ describe("local path detection", () => {
 
   it("keeps literal quote characters in unquoted whole-line Finder paths", () => {
     const root = "/Users/test/Pictures/";
-    for (const name of ['a "quoted" photo.jpg', '"quoted" photo.jpg', "Alice's friend's photo.jpg", 'a"q".png']) {
+    for (const name of ['a "quoted" photo.jpg', '"quoted" photo.jpg', "Someone's friend's photo.jpg", 'a"q".png']) {
       expect(detect(root + name)).toEqual([root + name]);
     }
     expect(detect('/tmp/"shell quoted photo.jpg"')).toEqual(['/tmp/shell quoted photo.jpg']);
@@ -46,6 +46,24 @@ describe("local path detection", () => {
     expect(detect(String.raw`'/tmp/it'\''s.png'`)).toEqual(["/tmp/it's.png"]);
     expect(detect('`./picture.webp`')).toEqual(["/work/picture.webp"]);
     expect(detect('"/tmp/unfinished.png')).toEqual([]);
+  });
+
+  it("separates adjacent quoted image paths without requiring spaces", () => {
+    expect(detect("'/tmp/first photo.webp''/tmp/second photo.jpg'")).toEqual([
+      "/tmp/first photo.webp", "/tmp/second photo.jpg",
+    ]);
+    expect(detect(`Compare @'./first.png'@"./second.webp"\`./third.gif\`.`)).toEqual([
+      "/work/first.png", "/work/second.webp", "/work/third.gif.",
+    ]);
+    expect(detect("'./first.png''./unfinished.webp")).toEqual(["/work/first.png"]);
+    expect(detect(String.raw`'/tmp/first.png''/tmp/it'\''s.jpg'`)).toEqual(["/tmp/first.png", "/tmp/it's.jpg"]);
+  });
+
+  it("keeps adjacent quote fragments together when they are not two image paths", () => {
+    expect(detect("'./image.png''-copy.jpg'.backup.png")).toEqual(["/work/image.png-copy.jpg.backup.png"]);
+    expect(detect("'./image.png'' backup'")).toEqual(["/work/image.png backup"]);
+    expect(detect("'/tmp/dir.png''/photos'/photo.jpg")).toEqual(["/tmp/dir.png/photos/photo.jpg"]);
+    expect(detect(String.raw`'/tmp/it'\''s.png''/tmp/second.jpg'`)).toEqual(["/tmp/it's.png", "/tmp/second.jpg"]);
   });
 
   it("quotes and deduplicates paths across CRLF-separated lines", () => {

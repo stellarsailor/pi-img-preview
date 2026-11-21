@@ -75,7 +75,7 @@ describe("preview-only path recovery", () => {
     await writeFile(`${actual},`, "a different corrected file");
     expect(await resolvePreviewPath(`${broken},`, home)).toBe(`${actual},`);
     expect(await resolvePreviewPath(`${broken}.`, home)).toBe(actual);
-    for (const name of ['a "quoted" photo.jpg', '"quoted" photo.jpg', "Alice's friend's photo.jpg"]) {
+    for (const name of ['a "quoted" photo.jpg', '"quoted" photo.jpg', "Someone's friend's photo.jpg"]) {
       const target = actual.replace("photo.jpg", name);
       await writeFile(target, "synthetic fixture");
       expect(await resolvePreviewPath(broken.replace("photo.jpg", name), home)).toBe(target);

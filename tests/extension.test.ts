@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
-import type { Component, TUI } from "@earendil-works/pi-tui";
+import { visibleWidth, type Component, type TUI } from "@earendil-works/pi-tui";
 import imagePreview from "../index.js";
 import { resolvePreviewPath } from "../src/finder.js";
 import { createImageLoader } from "../src/image.js";
+import type { PreviewWidget } from "../src/widget.js";
 import { LIMITS } from "../src/config.js";
 import { stripAnsi } from "./helpers.js";
 
@@ -63,14 +64,14 @@ describe("Pi extension contracts", () => {
     const factory = setWidget.mock.calls.at(-1)![1] as (tui: TUI) => Component;
     const widget = factory({ terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI);
     for (const width of [80, 1, 0, 40]) {
-      expect(widget.render(width).every((line) => stripAnsi(line).length <= width)).toBe(true);
+      expect(widget.render(width).every((line) => visibleWidth(line) <= width)).toBe(true);
       widget.invalidate();
     }
     expect(text).toBe("/tmp/pi-clipboard-test.png");
     expect(widget.handleInput).toBeUndefined();
   });
 
-  it("keeps one preview open at a time and steps it with the edge buttons", async () => {
+  it("keeps one preview open at a time and closes it from the open label", async () => {
     await handlers.get("session_start")!({}, ctx);
     text = "/tmp/one.png /tmp/two.png";
     await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
@@ -81,58 +82,147 @@ describe("Pi extension contracts", () => {
     const widget = factory({ terminal: { rows: 40 }, requestRender } as unknown as TUI);
     rendered = widget;
 
-    const flat = (line: string) => stripAnsi(line).replace(/ {2,}/g, " ").replace(/ +$/, "");
+    const flat = (line: string) => stripAnsi(line).replace(/ +$/, "");
     const rows = () => widget.render(80).map(flat);
-    const click = (x: number, y: number) => widget.handleMouse!({ type: "click", button: "left", x, y } as never);
-    expect(rows()).toEqual(["▸ one.png", "▸ two.png"]);
+    // The label row is the last widget row, so it moves down while a preview is open.
+    const click = (x: number) => widget.handleMouse!({ type: "click", button: "left", x, y: widget.render(80).length - 1 } as never);
+    expect(rows()).toEqual(["▸ one.png  ▸ two.png"]);
 
-    // Opening the second image draws it full width and adds a pager row above the chips.
-    expect(click(0, 1)).toEqual({ handled: true });
+    // Opening an image draws it full width above the same single label row.
+    expect(click(0)).toEqual({ handled: true });
     expect(requestRender).toHaveBeenCalled();
-    expect(rows()).toEqual(["▀", "◀ 2/2", "▸ one.png", "▾ two.png"]);
+    expect(rows()).toEqual(["▀", "▾ one.png  ▸ two.png"]);
 
-    // Opening another chip closes the first one: never two open previews.
-    expect(click(0, 2)).toEqual({ handled: true });
-    expect(rows()).toEqual(["▀", " 1/2 ▶", "▾ one.png", "▸ two.png"]);
+    // Opening the other label closes the first one: never two open previews.
+    expect(click(12)).toEqual({ handled: true });
+    expect(rows()).toEqual(["▀", "▸ one.png  ▾ two.png"]);
 
-    // ▶ sits in the last column and steps the open preview; the blank edge is not a click target.
-    expect(click(0, 1)).toBeUndefined();
-    expect(stripAnsi(widget.render(80)[1]!).length).toBe(80);
-    expect(click(79, 1)).toEqual({ handled: true });
-    expect(rows()).toEqual(["▀", "◀ 2/2", "▸ one.png", "▾ two.png"]);
-    expect(click(79, 1)).toBeUndefined();
-    expect(click(40, 1)).toBeUndefined();
-    expect(click(0, 1)).toEqual({ handled: true });
-    expect(rows()[1]).toBe(" 1/2 ▶");
+    // The gap between labels is not a click target, and the open label closes its preview.
+    expect(click(10)).toBeUndefined();
+    expect(click(80)).toBeUndefined();
+    expect(click(12)).toEqual({ handled: true });
+    expect(rows()).toEqual(["▸ one.png  ▸ two.png"]);
+    expect(click(9)).toBeUndefined();
 
-    // Clicking the open chip closes it, and a preview line is left to Pi.
-    expect(click(0, 2)).toEqual({ handled: true });
-    expect(rows()).toEqual(["▸ one.png", "▸ two.png"]);
-    expect(click(0, 9)).toBeUndefined();
+    // Two labels on one row, and labels that fit take no arrows, so no column is a dead target.
+    expect(widget.render(80)).toHaveLength(1);
+    expect(rows()[0]).not.toMatch(/[←→]/);
 
     // Dropping the open path from the draft drops the preview with it.
-    expect(click(0, 1)).toEqual({ handled: true });
+    expect(click(0)).toEqual({ handled: true });
     text = "/tmp/one.png";
     await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
-    expect(rows()).toEqual(["▸ one.png"]);
+    expect(rows()).toEqual(["▀", "▾ one.png"]);
+  });
+
+  it.each(["café.png", "한글.png".normalize("NFD")])("clicks the second label after %s at its visible column", async (name) => {
+    await handlers.get("session_start")!({}, ctx);
+    text = `/tmp/${name} /tmp/second.png`;
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    const factory = setWidget.mock.calls.at(-1)![1] as (tui: TUI) => Component;
+    const widget = factory({ terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI);
+    const prefix = `▸ ${name}  `;
+    const row = () => stripAnsi(widget.render(80).at(-1)!);
+    expect(row()).toBe(`${prefix}▸ second.png`);
+    expect(widget.handleMouse!({ type: "click", button: "left", x: visibleWidth(prefix), y: 0 } as never)).toEqual({ handled: true });
+    expect(row()).toBe(`${prefix}▾ second.png`);
+  });
+
+  it("does not cut a label inside a grapheme when paging", async () => {
+    await handlers.get("session_start")!({}, ctx);
+    text = "/tmp/ab👩‍💻.png /tmp/second.png";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    const factory = setWidget.mock.calls.at(-1)![1] as (tui: TUI) => Component;
+    const widget = factory({ terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI);
+    expect(stripAnsi(widget.render(11)[0]!)).toBe("  ▸ ab👩‍💻. →");
+    expect(stripAnsi(widget.render(10)[0]!)).toBe("  ▸ ab👩‍💻 →");
+  });
+
+  it("pages labels that do not fit instead of stacking a row per image", async () => {
+    await handlers.get("session_start")!({}, ctx);
+    text = "/tmp/one.png /tmp/two.png /tmp/three.png /tmp/four.png";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    const factory = setWidget.mock.calls.at(-1)![1] as (tui: TUI) => Component;
+    const widget = factory({ terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI);
+    const flat = (line: string) => stripAnsi(line).replace(/ +$/, "");
+    const row = () => flat(widget.render(24).at(-1)!);
+    const click = (x: number) => widget.handleMouse!({ type: "click", button: "left", x, y: widget.render(24).length - 1 } as never);
+
+    // Four images, still one row. Two whole labels fit, the right edge says more follow, and the
+    // blank left edge is inert.
+    expect(widget.render(24)).toHaveLength(1);
+    expect(row()).toBe("  ▸ one.png  ▸ two.png →");
+    expect(click(0)).toBeUndefined();
+
+    // → pages one label and brings the left arrow in.
+    expect(click(23)).toEqual({ handled: true });
+    expect(row()).toBe(`← ▸ two.png${" ".repeat(12)}→`);
+
+    // Clicking the label opens it, clicking it again closes it.
+    expect(click(2)).toEqual({ handled: true });
+    expect(row()).toBe(`← ▾ two.png${" ".repeat(12)}→`);
+    expect(click(2)).toEqual({ handled: true });
+    expect(row()).toBe(`← ▸ two.png${" ".repeat(12)}→`);
+
+    // Whole labels only: four.png needs a page of its own, so → stays live until it is on screen.
+    expect(click(23)).toEqual({ handled: true });
+    expect(row()).toBe(`← ▸ three.png${" ".repeat(10)}→`);
+    expect(click(2)).toEqual({ handled: true });
+    expect(row()).toBe(`← ▾ three.png${" ".repeat(10)}→`);
+    expect(click(23)).toEqual({ handled: true });
+    expect(row()).toBe("← ▸ four.png");
+    expect(click(23)).toBeUndefined();
+
+    // ← pages back and stays where the user left it, even with a preview open.
+    expect(click(0)).toEqual({ handled: true });
+    expect(click(0)).toEqual({ handled: true });
+    expect(row()).toBe(`← ▸ two.png${" ".repeat(12)}→`);
+
+    // F8 reveals the label it opened.
+    (widget as unknown as PreviewWidget).cycle();
+    expect(row()).toBe("← ▾ four.png");
+
+    // One label only, and a width too narrow for any label, must not fake an arrow.
+    text = "/tmp/one.png";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    expect(row()).toBe("▸ one.png");
+    expect(flat(widget.render(3).at(-1)!)).toBe("");
+    expect(widget.handleMouse!({ type: "click", button: "left", x: 1, y: 0 } as never)).toBeUndefined();
+  });
+
+  it("keeps a paged label visible while earlier images are added to the draft", async () => {
+    await handlers.get("session_start")!({}, ctx);
+    text = "/tmp/one.png /tmp/two.png /tmp/three.png";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    const factory = setWidget.mock.calls.at(-1)![1] as (tui: TUI) => Component;
+    const widget = factory({ terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI);
+    const row = () => stripAnsi(widget.render(15).at(-1)!);
+    row();
+    expect(widget.handleMouse!({ type: "click", button: "left", x: 14, y: 0 } as never)).toEqual({ handled: true });
+    expect(row()).toContain("← ▸ two.png");
+    expect(stripAnsi(widget.render(1).at(-1)!)).toBe("");
+
+    text = `/tmp/new.png ${text}`;
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    expect(row()).toContain("← ▸ two.png");
   });
 
   it("opens, pages and closes by keyboard without replacing the regular-mode editor", async () => {
     await handlers.get("session_start")!({}, ctx);
-    text = "one.png two.png";
+    text = "'one.png''two.png'";
     await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
     const factory = setWidget.mock.calls.at(-1)![1] as (tui: TUI) => Component;
     const widget = factory({ mode: "regular", terminal: { rows: 40 }, requestRender: () => {} } as unknown as TUI);
-    const chips = () => widget.render(80).map(stripAnsi).filter((line) => /^[▸▾]/.test(line));
+    const row = () => widget.render(80).map(stripAnsi).at(-1)!;
     const f8 = shortcuts.get("f8")!;
-    expect(chips()).toEqual(["▸ one.png", "▸ two.png"]);
+    expect(row()).toBe("▸ one.png  ▸ two.png");
     await f8(ctx);
-    expect(chips()).toEqual(["▾ one.png", "▸ two.png"]);
+    expect(row()).toBe("▾ one.png  ▸ two.png");
     await f8(ctx);
-    expect(chips()).toEqual(["▸ one.png", "▾ two.png"]);
+    expect(row()).toBe("▸ one.png  ▾ two.png");
     await f8(ctx);
-    expect(widget.render(80).map(stripAnsi)).toEqual(["▸ one.png", "▸ two.png"]);
-    expect(text).toBe("one.png two.png");
+    expect(widget.render(80).map(stripAnsi)).toEqual(["▸ one.png  ▸ two.png"]);
+    expect(text).toBe("'one.png''two.png'");
   });
 
   it("observes interactive submission without changing images, text, or return action", async () => {
@@ -200,7 +290,7 @@ describe("Pi extension contracts", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("reports the loaded source, state and observed decode result without editing input", async () => {
+  it("reports state and decode results without exposing paths or editing input", async () => {
     await handlers.get("session_start")!({}, ctx);
     await commands.get("img-preview-status")!("", ctx);
     expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("no image path observed"), "info");
@@ -209,11 +299,10 @@ describe("Pi extension contracts", () => {
     await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
     await commands.get("img-preview-status")!("", ctx);
     const report = notify.mock.calls.at(-1)![0] as string;
-    expect(report).toContain("pi-img-preview diagnostic 1");
-    expect(report).toContain("source=file:");
-    expect(report).not.toContain("\nhome=");
+    expect(report).toContain("pi-img-preview diagnostic 2");
     expect(report).toContain("mode=tui; state=active (truecolor); shown=1");
-    expect(report).toContain('"/dropped/photo.jpg" -> "/actual/photo.jpg": decoded 1x1');
+    expect(report).toContain("last=decoded 1x1 (fallback path)");
+    expect(report).not.toMatch(/source=|home=|photo\.jpg|\/dropped\/|\/actual\//);
     expect(text).toBe("'/dropped/photo.jpg'");
   });
 
@@ -229,7 +318,7 @@ describe("Pi extension contracts", () => {
     }
     await commands.get("img-preview-status")!("", ctx);
     expect(loader.load).toHaveBeenCalledTimes(calls);
-    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining('"/work/photo.png": decoded 1x1'), "info");
+    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("last=decoded 1x1"), "info");
   });
 
   it("reports a skipped image and disabled previews rather than claiming success", async () => {
@@ -239,7 +328,7 @@ describe("Pi extension contracts", () => {
     text = "missing.png";
     await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
     await commands.get("img-preview-status")!("", ctx);
-    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining('"/work/missing.png": skipped'), "info");
+    expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("last=skipped"), "info");
     vi.stubEnv("NO_COLOR", "1");
     await handlers.get("session_start")!({}, ctx);
     await commands.get("img-preview-status")!("", ctx);

@@ -13,15 +13,30 @@ export function withoutImagePunctuation(path: string): string | undefined {
 
 function words(line: string): string[] {
   const tokens: string[] = [];
-  let token = "", quote = "", quoted = false;
+  let token = "", quote = "", quoted = false, split = 0;
   for (let i = 0; i < line.length; i++) {
     const char = line[i]!;
     if (char === "\\" && quote !== "'" && i + 1 < line.length &&
         (!quote || /["\\$`]/.test(line[i + 1]!))) {
       token += line[++i];
     } else if (quote) {
-      if (char === quote) quote = "";
-      else token += char;
+      if (char !== quote) {
+        token += char;
+        continue;
+      }
+      quote = "";
+      const next = i + (line[i + 1] === "@" ? 2 : 1);
+      const adjacent = /['"`]/.test(line[next] ?? "");
+      // Split only at a quote boundary between complete image names, not shell path fragments.
+      if (split && (adjacent || /^[.,!?;:)\]}]*(?:\s|$)/.test(line.slice(i + 1)))) {
+        const suffix = token.slice(split);
+        if (IMAGE_NAME.test(suffix)) {
+          tokens.push(token.slice(0, split));
+          token = suffix;
+          split = 0;
+        }
+      }
+      if (!split && adjacent && IMAGE_NAME.test(token)) split = token.length;
     } else if (char === '"' || char === "`" || (char === "'" &&
         (!token || token === "@" || token.endsWith("/") || quoted))) {
       // An apostrophe inside an unquoted word is literal, not the start of a quote.
@@ -31,12 +46,14 @@ function words(line: string): string[] {
       if (token) tokens.push(token);
       token = "";
       quoted = false;
+      split = 0;
     } else {
       token += char;
     }
   }
-  // A half-typed quoted path is not a file reference yet.
-  if (token && !quote) tokens.push(token);
+  // Ignore an unfinished quote, but keep the complete path before it.
+  const complete = quote ? token.slice(0, split) : token;
+  if (complete) tokens.push(complete);
   return tokens;
 }
 

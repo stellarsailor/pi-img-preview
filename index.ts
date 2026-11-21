@@ -48,16 +48,17 @@ export default function imagePreview(pi: ExtensionAPI): void {
         return STATUS_PATH.startsWith(draft) || STATUS_INPUT.test(draft) ? "" : text;
       },
       load: async (path) => {
-        lastLoad = `loading ${JSON.stringify(path)}`;
+        lastLoad = "checking image";
         try {
           const resolved = await resolvePreviewPath(path);
           const image = await imageLoader.load(resolved);
           if (loader === imageLoader) {
-            lastLoad = `${JSON.stringify(path)} -> ${JSON.stringify(resolved)}: ${image ? `decoded ${image.width}x${image.height}` : "skipped"}`;
+            const result = image ? `decoded ${image.width}x${image.height}` : "skipped";
+            lastLoad = resolved === path ? result : `${result} (fallback path)`;
           }
           return image && { path: resolved, image };
-        } catch (error) {
-          if (loader === imageLoader) lastLoad = `failed: ${error instanceof Error ? error.message : String(error)}`;
+        } catch {
+          if (loader === imageLoader) lastLoad = "could not resolve or load image";
           return undefined;
         }
       },
@@ -89,9 +90,9 @@ export default function imagePreview(pi: ExtensionAPI): void {
   });
 
   pi.registerCommand(STATUS_COMMAND, {
-    description: "Show image-preview loading and last-path diagnostics",
+    description: "Show image-preview state and the last decode result",
     handler: async (_args, ctx) => {
-      ctx.ui.notify(`pi-img-preview diagnostic 1\nsource=${import.meta.url}\nmode=${ctx.mode}; state=${state}; shown=${shown}\nlast=${lastLoad}`, "info");
+      ctx.ui.notify(`pi-img-preview diagnostic 2\nmode=${ctx.mode}; state=${state}; shown=${shown}\nlast=${lastLoad}`, "info");
     },
   });
 
