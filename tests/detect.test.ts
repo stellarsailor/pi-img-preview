@@ -85,6 +85,8 @@ describe("local path detection", () => {
       "/work/my image.png", "/home/test/photo.gif", "/image.webp", "/work/image.jpeg",
     ]);
     expect(detect("file:///tmp/My%20photo.png file://localhost/tmp/other.png")).toEqual(["/tmp/My photo.png", "/tmp/other.png"]);
+    expect(detect("FILE:///tmp/one.png FiLe://localhost/tmp/two.jpg")).toEqual(["/tmp/one.png", "/tmp/two.jpg"]);
+    expect(detect("FILE://remote/tmp/one.png")).toEqual([]);
     expect(detect("./extensionless /tmp/image.data")).toEqual(["/work/extensionless", "/tmp/image.data"]);
   });
 
