@@ -14,6 +14,10 @@ interface PreviewOptions {
   show(items: readonly Preview[]): void;
 }
 
+function sameSequence<T>(left: readonly T[], right: readonly T[], equal: (a: T, b: T) => boolean): boolean {
+  return left.length === right.length && left.every((item, index) => equal(item, right[index]!));
+}
+
 export function startPreview({ cwd, getText, load, show }: PreviewOptions) {
   let disposed = false, running = false, generation = 0;
   let text: string | undefined, suppressed: string | undefined;
@@ -30,8 +34,7 @@ export function startPreview({ cwd, getText, load, show }: PreviewOptions) {
       else unique.set(item.path, item);
     }
     const items = [...unique.values()];
-    if (items.length === visible.length &&
-        items.every((item, index) => item.image === visible[index]!.image && item.path === visible[index]!.path)) return;
+    if (sameSequence(items, visible, (item, previous) => item.image === previous.image && item.path === previous.path)) return;
     visible = items;
     show(items);
   };
@@ -43,7 +46,7 @@ export function startPreview({ cwd, getText, load, show }: PreviewOptions) {
     if (current === suppressed) return;
     suppressed = undefined;
     const next = detectImagePaths(current, cwd);
-    if (next.length === paths.length && next.every((path, index) => path === paths[index])) return;
+    if (sameSequence(next, paths, (a, b) => a === b)) return;
     paths = next;
     generation++;
     for (const path of ready.keys()) if (!paths.includes(path)) ready.delete(path);
