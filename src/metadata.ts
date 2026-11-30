@@ -61,11 +61,12 @@ export function inspectImage(bytes: Uint8Array): ImageInfo {
     if (b.readUInt32LE(4) + 8 !== b.length) throw new Error("Invalid WebP container size");
     let canvas: ImageInfo | undefined;
     let frame: ImageInfo | undefined;
-    for (let offset = 12; offset + 8 <= b.length;) {
+    let offset = 12;
+    for (; offset + 8 <= b.length;) {
       const chunk = b.toString("ascii", offset, offset + 4);
       const size = b.readUInt32LE(offset + 4);
       const start = offset + 8;
-      if (start + size > b.length) throw new Error("Invalid WebP chunk");
+      if (start + size + (size & 1) > b.length) throw new Error("Invalid WebP chunk");
       if (chunk === "VP8X" && size >= 10) {
         // shortcut: animated WebP is rejected; add a bounded first-frame decoder if needed.
         if (b[start]! & 2) throw new Error("Animated WebP is not supported");
@@ -78,6 +79,7 @@ export function inspectImage(bytes: Uint8Array): ImageInfo {
       }
       offset = start + size + (size & 1);
     }
+    if (offset !== b.length) throw new Error("Invalid WebP trailing bytes");
     if (frame && (!canvas || (frame.width === canvas.width && frame.height === canvas.height))) return frame;
     throw new Error("Invalid WebP frame");
   }
