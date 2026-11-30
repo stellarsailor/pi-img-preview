@@ -1,5 +1,8 @@
 import { LIMITS } from "./config.js";
 
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+const VP8_SIGNATURE = Buffer.from([157, 1, 42]);
+
 export interface ImageInfo {
   format: "png" | "jpeg" | "gif" | "webp";
   width: number;
@@ -15,7 +18,7 @@ function dimensions(format: ImageInfo["format"], width: number, height: number):
 export function inspectImage(bytes: Uint8Array): ImageInfo {
   const b = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (b.length > LIMITS.fileBytes) throw new Error("Image file limit exceeded");
-  if (b.length >= 33 && b.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) &&
+  if (b.length >= 33 && b.subarray(0, 8).equals(PNG_SIGNATURE) &&
       b.readUInt32BE(8) === 13 && b.toString("ascii", 12, 16) === "IHDR") {
     return dimensions("png", b.readUInt32BE(16), b.readUInt32BE(20));
   }
@@ -70,7 +73,7 @@ export function inspectImage(bytes: Uint8Array): ImageInfo {
         // shortcut: animated WebP is rejected; add a bounded first-frame decoder if needed.
         if (b[start]! & 2) throw new Error("Animated WebP is not supported");
         canvas = dimensions("webp", b.readUIntLE(start + 4, 3) + 1, b.readUIntLE(start + 7, 3) + 1);
-      } else if (chunk === "VP8 " && size >= 10 && b.subarray(start + 3, start + 6).equals(Buffer.from([157, 1, 42]))) {
+      } else if (chunk === "VP8 " && size >= 10 && b.subarray(start + 3, start + 6).equals(VP8_SIGNATURE)) {
         frame = dimensions("webp", b.readUInt16LE(start + 6) & 0x3fff, b.readUInt16LE(start + 8) & 0x3fff);
       } else if (chunk === "VP8L" && size >= 5 && b[start] === 0x2f) {
         const bits = b.readUInt32LE(start + 1);
