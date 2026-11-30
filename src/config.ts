@@ -22,6 +22,8 @@ export interface Config {
   enabled: boolean;
 }
 
+const TRUECOLOR_PROGRAMS = new Set(["vscode", "wezterm", "ghostty", "kitty", "iterm.app"]);
+
 export function detectColorMode(env: NodeJS.ProcessEnv = process.env): ColorMode {
   const override = env.PI_IMG_PREVIEW_COLOR ?? "auto";
   if (override === "truecolor" || override === "256") return override;
@@ -35,8 +37,7 @@ export function detectColorMode(env: NodeJS.ProcessEnv = process.env): ColorMode
   const hint = /^(truecolor|24bit)$/i.test(env.COLORTERM ?? "") || term.endsWith("-direct");
   // Outer-terminal hints alone do not prove a multiplexer forwards truecolor.
   if (env.TMUX || /^(screen|tmux)/.test(term)) return hint ? "truecolor" : "256";
-  if (hint || program === "vscode" || program === "wezterm" || program === "ghostty" ||
-      program === "kitty" || program === "iterm.app" || env.WT_SESSION) return "truecolor";
+  if (hint || TRUECOLOR_PROGRAMS.has(program) || env.WT_SESSION) return "truecolor";
   return "256";
 }
 
