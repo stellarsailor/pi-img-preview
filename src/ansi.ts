@@ -15,10 +15,13 @@ export function fitDimensions(width: number, height: number, columns: number,
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-export function rgbTo256([r, g, b]: RGB): number {
-  const nearest = (value: number) => CUBE.reduce<number>((best, candidate, index) =>
+function nearestCubeIndex(value: number): number {
+  return CUBE.reduce<number>((best, candidate, index) =>
     Math.abs(candidate - value) < Math.abs(CUBE[best]! - value) ? index : best, 0);
-  const ri = nearest(r), gi = nearest(g), bi = nearest(b);
+}
+
+export function rgbTo256([r, g, b]: RGB): number {
+  const ri = nearestCubeIndex(r), gi = nearestCubeIndex(g), bi = nearestCubeIndex(b);
   const cubeError = (CUBE[ri]! - r) ** 2 + (CUBE[gi]! - g) ** 2 + (CUBE[bi]! - b) ** 2;
   const gray = Math.max(0, Math.min(23, Math.round(((r + g + b) / 3 - 8) / 10)));
   const level = 8 + gray * 10;
