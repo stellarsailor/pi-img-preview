@@ -64,7 +64,7 @@ export function detectImagePaths(text: string, cwd: string, home: string = homed
     let candidate = input.startsWith("@") ? input.slice(1) : input;
     if (!candidate || /\p{Cc}/u.test(candidate)) return;
     if (/^[a-z][\w+.-]*:/i.test(candidate)) {
-      if (!candidate.startsWith("file://")) return;
+      if (!/^file:\/\//i.test(candidate)) return;
       try { candidate = fileURLToPath(candidate); } catch { return; }
     } else if (!IMAGE_NAME.test(candidate) && !EXPLICIT_PATH.test(candidate)) {
       return;
