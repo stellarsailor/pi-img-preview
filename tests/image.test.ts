@@ -126,3 +126,13 @@ describe("bounded local image loader", () => {
     await loader.dispose();
   });
 });
+
+it("coalesces simultaneous loads of the same file version", async () => {
+  const terminate = vi.spyOn(Worker.prototype, "terminate");
+  const path = await save("concurrent.png");
+  const images = await Promise.all(Array.from({ length: 4 }, () => loader.load(path)));
+  expect(isRaster(images[0])).toBe(true);
+  for (const image of images) expect(image).toBe(images[0]);
+  expect(terminate).toHaveBeenCalledTimes(1);
+  expect(await loader.load(path)).toBe(images[0]);
+});

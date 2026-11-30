@@ -33,6 +33,7 @@ export function createImageLoader(background: RGB) {
   // Skips are cheap to keep and must not evict a draft's decoded images.
   const skips = new Map<string, string>();
   const workers = new Set<Worker>();
+  const pending = new Map<string, Promise<Raster | undefined>>();
   let disposed = false;
 
   function forget(path: string): void {
@@ -87,14 +88,26 @@ export function createImageLoader(background: RGB) {
           remember(skips, path, stamp, LIMITS.candidates);
           return undefined;
         }
+        // Requests for the same file version share one worker and cache write.
+        const key = path + "\0" + stamp;
+        const existing = pending.get(key);
+        if (existing) return await existing;
         forget(path);
-        const image = await decode(path, stamp);
-        if (disposed) return undefined;
-        // A path can be replaced while the worker is decoding its open file.
-        if (fileStamp(await stat(path)) !== stamp || disposed) return undefined;
-        if (image) remember(rasters, path, { stamp, image }, LIMITS.cacheEntries);
-        else remember(skips, path, stamp, LIMITS.candidates);
-        return image;
+        const work = (async () => {
+          const image = await decode(path, stamp);
+          if (disposed) return undefined;
+          // A path can be replaced while the worker is decoding its open file.
+          if (fileStamp(await stat(path)) !== stamp || disposed) return undefined;
+          if (image) remember(rasters, path, { stamp, image }, LIMITS.cacheEntries);
+          else remember(skips, path, stamp, LIMITS.candidates);
+          return image;
+        })();
+        pending.set(key, work);
+        try {
+          return await work;
+        } finally {
+          pending.delete(key);
+        }
       } catch {
         forget(path);
         return undefined;
@@ -104,6 +117,7 @@ export function createImageLoader(background: RGB) {
       disposed = true;
       rasters.clear();
       skips.clear();
+      pending.clear();
       await Promise.all([...workers].map((worker) => worker.terminate().catch(() => undefined)));
     },
   };
