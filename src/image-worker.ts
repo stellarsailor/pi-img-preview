@@ -11,9 +11,8 @@ const request = workerData as { path: string; stamp: string; background: RGB; ed
 let image: PhotonImage | undefined;
 let thumbnail: PhotonImage | undefined;
 
-try {
+async function readImageBytes(): Promise<Buffer> {
   const file = await open(request.path, constants.O_RDONLY | constants.O_NONBLOCK);
-  let bytes: Buffer;
   try {
     const before = await file.stat();
     if (!before.isFile() || before.size < 1 || before.size > LIMITS.fileBytes || fileStamp(before) !== request.stamp) {
@@ -28,10 +27,14 @@ try {
       length += bytesRead;
     }
     if (length !== before.size || fileStamp(await file.stat()) !== request.stamp) throw new Error("Image file changed");
-    bytes = buffer.subarray(0, length);
+    return buffer.subarray(0, length);
   } finally {
     await file.close();
   }
+}
+
+try {
+  const bytes = await readImageBytes();
   const info = inspectImage(bytes);
   image = PhotonImage.new_from_byteslice(bytes);
   if (image.get_width() !== info.width || image.get_height() !== info.height) {
