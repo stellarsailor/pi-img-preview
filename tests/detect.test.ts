@@ -99,4 +99,63 @@ describe("local path detection", () => {
     expect(detect(Array.from({ length: 100 }, (_, n) => `${n}.png`).join(" "))).toHaveLength(LIMITS.candidates);
     expect(detect("No local images here")).toEqual([]);
   });
+
+  it("extracts local image paths from Markdown images and links", () => {
+    expect(detect("![alt text](./screenshot.png)")).toEqual(["/work/screenshot.png"]);
+    expect(detect("![caption](/tmp/My photo.png)")).toEqual(["/tmp/My photo.png"]);
+    expect(detect('![alt](./shot.png "Optional title")')).toEqual(["/work/shot.png"]);
+    expect(detect("![alt](./shot.png 'Single quoted title')")).toEqual(["/work/shot.png"]);
+    expect(detect("![alt](</tmp/My photo (1).png>)")).toEqual(["/tmp/My photo (1).png"]);
+    expect(detect('![alt](</tmp/My photo (1).png> "Optional title")')).toEqual(["/tmp/My photo (1).png"]);
+    expect(detect("[diagram](../arch.webp)")).toEqual(["/arch.webp"]);
+    expect(detect("[see](file:///tmp/a.png)")).toEqual(["/tmp/a.png"]);
+    expect(detect("![alt](./photo(1).png)")).toEqual(["/work/photo(1).png"]);
+    expect(detect('![alt](./photo(1).png "figure (1)")')).toEqual(["/work/photo(1).png"]);
+    expect(detect("![alt](/tmp/Someone's photo.png)")).toEqual(["/tmp/Someone's photo.png"]);
+    expect(detect("![](./empty-alt.png)")).toEqual(["/work/empty-alt.png"]);
+    expect(detect("Compare /tmp/first.png and ![second](./second.png) and [third](../third.webp)")).toEqual([
+      "/tmp/first.png", "/work/second.png", "/third.webp",
+    ]);
+    expect(detect("![alt](https://example.com/a.png) [link](https://example.com/b.jpg)")).toEqual([]);
+    expect(detect("![remote](https://example.com/a.png) and ![local](./local.png)")).toEqual(["/work/local.png"]);
+  });
+
+  it("unwraps parenthesized and bracketed prose paths without corrupting filenames with parentheses", () => {
+    expect(detect("(/tmp/a.png)")).toEqual(["/tmp/a.png"]);
+    expect(detect("(./shot.png)")).toEqual(["/work/shot.png"]);
+    expect(detect("[./shot.png]")).toEqual(["/work/shot.png"]);
+    expect(detect("</tmp/a.png>")).toEqual(["/tmp/a.png"]);
+    expect(detect("<file:///tmp/a.png>")).toEqual(["/tmp/a.png"]);
+    expect(detect("See (/tmp/a.png), [./shot.png], and <file:///tmp/b.png>.")).toEqual([
+      "/tmp/a.png", "/work/shot.png", "/tmp/b.png",
+    ]);
+    expect(detect('("/tmp/My photo.png") (\'/tmp/Other photo.png\')')).toEqual([
+      "/tmp/My photo.png", "/tmp/Other photo.png",
+    ]);
+    expect(detect("./foo(1).png")).toEqual(["/work/foo(1).png"]);
+    expect(detect("(./foo(1).png)")).toEqual(["/work/foo(1).png"]);
+    expect(detect("/Users/test/Pictures/photo (1).png")).toEqual(["/Users/test/Pictures/photo (1).png"]);
+    expect(detect("(draft).png")).toEqual(["/work/(draft).png"]);
+    expect(detect("(https://example.com/a.png) <https://example.com/b.png>")).toEqual([]);
+  });
+
+  it("extracts paths from CLI flag and key=value assignments without matching remote URLs", () => {
+    expect(detect("--image=/tmp/a.png")).toEqual(["/tmp/a.png"]);
+    expect(detect("--file=./shot.png")).toEqual(["/work/shot.png"]);
+    expect(detect("-f=/tmp/a.png")).toEqual(["/tmp/a.png"]);
+    expect(detect('src="/tmp/My photo.png"')).toEqual(["/tmp/My photo.png"]);
+    expect(detect("path='./a.png'")).toEqual(["/work/a.png"]);
+    expect(detect("path='./My photo.png'")).toEqual(["/work/My photo.png"]);
+    expect(detect("img=/tmp/a.png")).toEqual(["/tmp/a.png"]);
+    expect(detect('--image="/tmp/My photo.png" --other=\'/tmp/Second photo.jpg\'')).toEqual([
+      "/tmp/My photo.png", "/tmp/Second photo.jpg",
+    ]);
+    expect(detect("IMG_PATH=~/photo.png --url=file:///tmp/a.png")).toEqual([
+      "/home/test/photo.png", "/tmp/a.png",
+    ]);
+    expect(detect("--first=/tmp/extensionless --second=/tmp/a.png")).toEqual([
+      "/tmp/extensionless", "/tmp/a.png",
+    ]);
+    expect(detect('https://example.com/?a=b.png src="https://example.com/a.png" --image=https://example.com/?a=b.png')).toEqual([]);
+  });
 });

@@ -6,11 +6,11 @@ import { resolvePreviewPath } from "../src/finder.js";
 import { createImageLoader } from "../src/image.js";
 import type { PreviewWidget } from "../src/widget.js";
 import { LIMITS } from "../src/config.js";
-import { stripAnsi } from "./helpers.js";
+import { raster, stripAnsi } from "./helpers.js";
 
 vi.mock("../src/image.js", () => ({
   createImageLoader: vi.fn(() => ({
-    load: vi.fn(async () => ({ width: 1, height: 1, pixels: new Uint8Array([255, 0, 0, 255]) })),
+    load: vi.fn(async (_path: string, _signal?: AbortSignal) => ({ width: 1, height: 1, pixels: new Uint8Array([255, 0, 0, 255]) })),
     dispose: vi.fn(async () => undefined),
   })),
 }));
@@ -243,7 +243,7 @@ describe("Pi extension contracts", () => {
     text = "'/dropped/photo.jpg'";
     await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
     const imageLoader = vi.mocked(createImageLoader).mock.results[0]!.value;
-    expect(imageLoader.load).toHaveBeenCalledWith("/actual/photo.jpg");
+    expect(imageLoader.load).toHaveBeenCalledWith("/actual/photo.jpg", expect.any(AbortSignal));
     expect(text).toBe("'/dropped/photo.jpg'");
     expect(setWidget).toHaveBeenCalledWith("pi-img-preview", expect.any(Function), { placement: "aboveEditor" });
   });
@@ -333,6 +333,51 @@ describe("Pi extension contracts", () => {
     await handlers.get("session_start")!({}, ctx);
     await commands.get("img-preview-status")!("", ctx);
     expect(notify).toHaveBeenLastCalledWith(expect.stringContaining("disabled (NO_COLOR or TERM=dumb)"), "info");
+  });
+
+  it("shrinks an open preview as a multi-line draft grows while preserving the minimum height", async () => {
+    await handlers.get("session_start")!({}, ctx);
+    const loader = vi.mocked(createImageLoader).mock.results[0]!.value;
+    vi.mocked(loader.load).mockResolvedValue(raster(40, 40));
+    text = "/tmp/tall.png";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    const factory = setWidget.mock.calls.at(-1)![1] as (tui: TUI) => Component;
+    const widget = factory({ terminal: { rows: 28 }, requestRender: () => {} } as unknown as TUI);
+
+    await shortcuts.get("f8")!(ctx);
+    const oneLine = widget.render(80);
+    expect(oneLine).toHaveLength(16);
+
+    text = ["/tmp/tall.png", ...Array.from({ length: 11 }, (_, i) => `line ${i + 2}`)].join("\n");
+    const twelveLines = widget.render(80);
+    expect(twelveLines).toHaveLength(7);
+    expect(oneLine.length).toBeGreaterThan(twelveLines.length);
+
+    text = ["/tmp/tall.png", ...Array.from({ length: 24 }, (_, i) => `line ${i + 2}`)].join("\n");
+    const twentyFiveLines = widget.render(80);
+    expect(twentyFiveLines).toHaveLength(3);
+
+    text = "/tmp/tall.png";
+    expect(widget.render(80)).toHaveLength(16);
+  });
+
+  it("does not overwrite status with skipped when an in-flight decode is aborted", async () => {
+    await handlers.get("session_start")!({}, ctx);
+    const loader = vi.mocked(createImageLoader).mock.results[0]!.value as ReturnType<typeof createImageLoader>;
+    text = "/tmp/first.png";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+
+    vi.mocked(loader.load).mockImplementationOnce((_path, signal) =>
+      new Promise((resolve) => {
+        signal?.addEventListener("abort", () => resolve(undefined), { once: true });
+      }));
+    text = "/tmp/slow.png";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+    text = "";
+    await vi.advanceTimersByTimeAsync(LIMITS.pollMs);
+
+    await commands.get("img-preview-status")!("", ctx);
+    expect(notify).toHaveBeenLastCalledWith(expect.not.stringContaining("last=skipped"), "info");
   });
 
   it("warns once and stays inactive for invalid configuration", async () => {

@@ -47,18 +47,21 @@ export default function imagePreview(pi: ExtensionAPI): void {
         const draft = text.trimStart();
         return STATUS_PATH.startsWith(draft) || STATUS_INPUT.test(draft) ? "" : text;
       },
-      load: async (path) => {
+      load: async (path, signal) => {
+        if (signal?.aborted) return undefined;
         lastLoad = "checking image";
         try {
           const resolved = await resolvePreviewPath(path);
-          const image = await imageLoader.load(resolved);
+          if (signal?.aborted) return undefined;
+          const image = await imageLoader.load(resolved, signal);
+          if (signal?.aborted) return undefined;
           if (loader === imageLoader) {
             const result = image ? `decoded ${image.width}x${image.height}` : "skipped";
             lastLoad = resolved === path ? result : `${result} (fallback path)`;
           }
           return image && { path: resolved, image };
         } catch {
-          if (loader === imageLoader) lastLoad = "could not resolve or load image";
+          if (loader === imageLoader && !signal?.aborted) lastLoad = "could not resolve or load image";
           return undefined;
         }
       },
@@ -75,6 +78,7 @@ export default function imagePreview(pi: ExtensionAPI): void {
             mode: colorMode,
             background,
             rows: () => tui.terminal.rows,
+            draft: () => ctx.ui.getEditorText(),
             requestRender: () => tui.requestRender(),
           });
           widget.update(items);

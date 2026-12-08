@@ -69,7 +69,7 @@ Al arrastrar un archivo desde Finder, a veces aparece `comappleCloudDocs` en la 
 
 Espera a que se decodifique la imagen. Guarda el borrador si quieres conservarlo y luego ejecuta `/img-preview-status` con el editor vacío. El comando indica si la extensión está activa, cuántas imágenes hay en la lista y el resultado de la última decodificación, incluido si se usó una ruta alternativa. No muestra rutas locales ni nombres de archivos.
 
-El formato de imagen se identifica a partir del contenido del archivo. Se admiten PNG, JPEG, WebP estático y el primer fotograma de los GIF. Se omiten SVG, HEIC, WebP animado y otros archivos no compatibles o ilegibles. No se aplica la orientación EXIF de los archivos JPEG.
+El formato de imagen se identifica a partir del contenido del archivo. Se admiten PNG, JPEG (con orientación EXIF aplicada), WebP estático y el primer fotograma de los GIF. Se omiten SVG, HEIC, WebP animado y otros archivos no compatibles o ilegibles.
 
 ## Cómo se renderiza
 

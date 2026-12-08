@@ -69,7 +69,7 @@ Le glisser-déposer depuis le Finder peut parfois produire un chemin contenant `
 
 Laissez à l'extension le temps de décoder l'image. Si vous souhaitez conserver votre brouillon, sauvegardez-le avant d'exécuter `/img-preview-status` dans un éditeur vide. La commande indique si l'extension est active, le nombre d'images listées et le résultat du dernier décodage, y compris l'éventuel recours à un autre chemin. Elle n'affiche ni chemins locaux ni noms de fichiers.
 
-Le format d'image est détecté d'après le contenu du fichier. PNG, JPEG, WebP statique et la première image d'un GIF sont pris en charge. Les fichiers SVG, HEIC et WebP animés sont ignorés, tout comme les autres fichiers non pris en charge ou illisibles. L'orientation EXIF des JPEG n'est pas appliquée.
+Le format d'image est détecté d'après le contenu du fichier. PNG, JPEG (orientation EXIF appliquée), WebP statique et la première image d'un GIF sont pris en charge. Les fichiers SVG, HEIC et WebP animés sont ignorés, tout comme les autres fichiers non pris en charge ou illisibles.
 
 ## Rendu
 

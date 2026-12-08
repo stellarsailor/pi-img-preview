@@ -66,4 +66,59 @@ describe("half-block renderer", () => {
     // The height limit binds once the box is a tall letterbox.
     expect(renderHalfBlocks(raster(400, 300), "256", background, 200, 10)).toHaveLength(10);
   });
+
+  it("preserves thin 1px bright features when downsampling via box area averaging", () => {
+    // 8x8 black raster with a 1px white vertical line at x = 0, rendered into 2x1 cells (2x2 pixels).
+    const vertical = raster(8, 8, [0, 0, 0, 255]);
+    for (let y = 0; y < 8; y++) {
+      const offset = y * 8 * 4;
+      vertical.pixels[offset] = 255;
+      vertical.pixels[offset + 1] = 255;
+      vertical.pixels[offset + 2] = 255;
+    }
+    expect(renderHalfBlocks(vertical, "truecolor", [0, 0, 0], 2, 1)).toEqual([
+      "\x1b[0m\x1b[38;2;64;64;64;48;2;64;64;64m▀\x1b[38;2;0;0;0;48;2;0;0;0m▀\x1b[0m",
+    ]);
+
+    // 8x8 black raster with a 1px white horizontal line at y = 0, rendered into 2x1 cells (2x2 pixels).
+    const horizontal = raster(8, 8, [0, 0, 0, 255]);
+    for (let x = 0; x < 8; x++) {
+      const offset = x * 4;
+      horizontal.pixels[offset] = 255;
+      horizontal.pixels[offset + 1] = 255;
+      horizontal.pixels[offset + 2] = 255;
+    }
+    expect(renderHalfBlocks(horizontal, "truecolor", [0, 0, 0], 2, 1)).toEqual([
+      "\x1b[0m\x1b[38;2;64;64;64;48;2;0;0;0m▀▀\x1b[0m",
+    ]);
+  });
+
+  it("weights fractional source overlaps and alpha-composites against background when downsampling", () => {
+    const strip = {
+      width: 3,
+      height: 1,
+      pixels: new Uint8Array([
+        255, 0, 0, 255,
+        0, 255, 0, 255,
+        0, 0, 255, 255,
+      ]),
+    };
+    expect(renderHalfBlocks(strip, "truecolor", [0, 0, 0], 2, 1)).toEqual([
+      "\x1b[0m\x1b[38;2;170;85;0;48;2;0;0;0m▀\x1b[38;2;0;85;170;48;2;0;0;0m▀\x1b[0m",
+    ]);
+
+    const transparent = {
+      width: 2,
+      height: 2,
+      pixels: new Uint8Array([
+        255, 255, 255, 255,
+        255, 0, 0, 0,
+        255, 0, 0, 0,
+        255, 0, 0, 0,
+      ]),
+    };
+    expect(renderHalfBlocks(transparent, "truecolor", [0, 0, 100], 1, 1)).toEqual([
+      "\x1b[0m\x1b[38;2;64;64;139;48;2;0;0;100m▀\x1b[0m",
+    ]);
+  });
 });

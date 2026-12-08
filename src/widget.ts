@@ -4,9 +4,12 @@ import { renderHalfBlocks } from "./ansi.js";
 import type { ColorMode, RGB } from "./config.js";
 import type { Preview } from "./preview.js";
 
-/** Editor, footer, and status lines the widget must leave on screen. */
-// shortcut: fixed reserve, measure the real editor and footer heights if Pi exposes them.
-const CHROME_ROWS = 12;
+/** Minimum editor, footer, and status lines the widget must leave on screen. */
+const MIN_CHROME_ROWS = 12;
+/** Non-draft chrome (footer, status, editor borders) added to visible editor draft rows. */
+const BASE_CHROME_ROWS = 9;
+/** TUI editors scroll internally beyond this height, so longer drafts reserve no extra rows. */
+const MAX_DRAFT_ROWS = 20;
 const RESET = "\x1b[0m";
 /** Dim + underline: the label row and its two edge arrows are the click targets. */
 const LABEL_STYLE = "\x1b[2;4m";
@@ -43,10 +46,23 @@ interface Page {
   next: number;
 }
 
+function reserveRows(draft: string, width: number): number {
+  const editorCols = Math.max(1, width - 4);
+  let draftRows = 0;
+  for (const line of draft.split("\n")) {
+    draftRows += Math.max(1, Math.ceil(visibleWidth(line.replace(/\r$/, "")) / editorCols));
+    if (draftRows >= MAX_DRAFT_ROWS) {
+      draftRows = MAX_DRAFT_ROWS;
+      break;
+    }
+  }
+  return Math.max(MIN_CHROME_ROWS, BASE_CHROME_ROWS + draftRows);
+}
+
 /**
  * The open preview spans the full width and one label row under it holds every name side by side,
  * in draft order. Names that do not fit are paged with the edge arrows instead of stacking a row
- * per image, so a longer draft never shrinks the preview. Clicking a label opens it, clicking the
+ * per image, so extra image names never shrink the preview. Clicking a label opens it, clicking the
  * open label closes it, and the open label is always paged into view. An edge stays blank when
  * that side has nothing left to page, so no column is a dead target.
  */
@@ -54,6 +70,7 @@ export function createPreviewWidget(options: {
   mode: ColorMode;
   background: RGB;
   rows(): number;
+  draft?: () => string;
   requestRender: () => void;
 }): PreviewWidget {
   let items: readonly Preview[] = [];
@@ -109,7 +126,7 @@ export function createPreviewWidget(options: {
     return { text: parts.join(""), boxes, previous, next };
   };
 
-  const build = (width: number): string[] => {
+  const build = (width: number, chromeRows: number): string[] => {
     labels = items.map((item) => {
       const text = `${item.path === selected ? OPENED : CLOSED} ${basename(item.path)}`;
       return { path: item.path, text, width: visibleWidth(text) };
@@ -117,7 +134,7 @@ export function createPreviewWidget(options: {
     const opened = items.findIndex((item) => item.path === selected);
     const out: string[] = [];
     // One preview at a time, so it gets the whole box; the label row costs one line.
-    const budget = Math.max(2, options.rows() - CHROME_ROWS - 1);
+    const budget = Math.max(2, options.rows() - chromeRows - 1);
     if (opened >= 0) out.push(...renderHalfBlocks(items[opened]!.image, options.mode, options.background, width, budget));
     labelRow = out.length;
     // Arrows take a column only when labels are cut off, so a short row keeps every column.
@@ -147,10 +164,11 @@ export function createPreviewWidget(options: {
   return {
     render(width) {
       if (width < 1) return [];
-      const key = `${width}|${options.rows()}|${first}`;
+      const chromeRows = reserveRows(options.draft?.() ?? "", width);
+      const key = `${width}|${options.rows()}|${chromeRows}|${first}`;
       if (key !== cacheKey) {
         cacheKey = key;
-        lines = build(width);
+        lines = build(width, chromeRows);
       }
       return lines;
     },

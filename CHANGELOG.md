@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- Recognize Markdown image and link targets (`![alt](./shot.png)`, `[see](/tmp/a.png)`), parenthesized/bracketed/angle-bracketed paths, CLI flags and `key=value` assignments (`--image=/tmp/a.png`, `src="./a.png"`), and case-insensitive `file://` schemes.
+- Replace nearest-neighbor point sampling in `renderHalfBlocks` with area-weighted box resampling so thin UI lines and text strokes stay visible when downscaling screenshots.
+- Apply JPEG EXIF orientation (`1`–`8`, both little- and big-endian TIFF headers) during worker decoding so portrait photos render upright.
+- Cancel obsolete in-flight worker decodes immediately when a path is removed from the draft or cleared, and start decoding updated draft paths without waiting for the previous worker or poll tick.
+- Reserve additional terminal rows dynamically when a multi-line draft grows in the editor instead of assuming a fixed 12-row chrome height.
+
 ## 0.1.1 - 2026-11-21
 
 - Add Korean, Japanese, Simplified Chinese, French, Spanish, and Brazilian Portuguese READMEs.

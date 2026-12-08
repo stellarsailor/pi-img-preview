@@ -5,7 +5,7 @@ import { PhotonImage, resize, SamplingFilter } from "@silvia-odwyer/photon-node"
 import { compositePixel, fitDimensions } from "./ansi.js";
 import { LIMITS, type RGB } from "./config.js";
 import { fileStamp } from "./image.js";
-import { inspectImage } from "./metadata.js";
+import { inspectImage, orientRgba } from "./metadata.js";
 
 const request = workerData as { path: string; stamp: string; background: RGB; edge: number };
 let image: PhotonImage | undefined;
@@ -49,10 +49,25 @@ try {
   image = new PhotonImage(pixels, info.width, info.height);
   // A row holds two pixel rows, so a cell box of `edge` columns and `edge / 2` rows is `edge` x `edge` pixels.
   const edge = Math.min(request.edge, LIMITS.sourceEdge);
-  const size = fitDimensions(info.width, info.height, edge, Math.ceil(edge / 2));
-  thumbnail = resize(image, size.width, size.height, SamplingFilter.Lanczos3);
-  const result = new Uint8Array(thumbnail.get_raw_pixels());
-  parentPort?.postMessage({ ...size, pixels: result }, [result.buffer]);
+  const swapped = info.orientation !== undefined && info.orientation >= 5;
+  const target = fitDimensions(
+    swapped ? info.height : info.width,
+    swapped ? info.width : info.height,
+    edge,
+    Math.ceil(edge / 2),
+  );
+  const resizeWidth = swapped ? target.height : target.width;
+  const resizeHeight = swapped ? target.width : target.height;
+  thumbnail = resize(image, resizeWidth, resizeHeight, SamplingFilter.Lanczos3);
+  const raw = thumbnail.get_raw_pixels();
+  const oriented = orientRgba(raw, resizeWidth, resizeHeight, info.orientation);
+  const result: Uint8Array<ArrayBuffer> = oriented.pixels !== raw &&
+    oriented.pixels.buffer instanceof ArrayBuffer &&
+    oriented.pixels.byteOffset === 0 &&
+    oriented.pixels.byteLength === oriented.pixels.buffer.byteLength
+    ? new Uint8Array(oriented.pixels.buffer, 0, oriented.pixels.byteLength)
+    : new Uint8Array(oriented.pixels);
+  parentPort?.postMessage({ width: oriented.width, height: oriented.height, pixels: result }, [result.buffer]);
 } catch {
   parentPort?.postMessage(undefined);
 } finally {

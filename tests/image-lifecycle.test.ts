@@ -81,6 +81,30 @@ describe("worker cancellation and metadata races", () => {
     expect(await next).toBe(image);
   });
 
+  it("terminates an aborted worker without poisoning the skip cache", async () => {
+    const controller = new AbortController();
+    const pending = loader.load(path, controller.signal);
+    await started();
+    const worker = state.workers[0]!;
+    controller.abort();
+    expect(await pending).toBeUndefined();
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(vi.getTimerCount()).toBe(0);
+
+    const retry = loader.load(path);
+    await vi.waitFor(() => expect(state.workers).toHaveLength(2));
+    const image = raster();
+    state.workers[1]!.emit("message", image);
+    expect(await retry).toBe(image);
+
+    const alreadyAborted = new AbortController();
+    alreadyAborted.abort();
+    expect(await loader.load(path, alreadyAborted.signal)).toBeUndefined();
+    expect(state.workers).toHaveLength(2);
+    expect(await loader.load(path)).toBe(image);
+    expect(state.workers).toHaveLength(2);
+  });
+
   it("handles worker errors and invalid responses without an unhandled rejection", async () => {
     const pending = loader.load(path); await started();
     state.workers[0]!.emit("error", new Error("decoder failed"));

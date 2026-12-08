@@ -58,6 +58,8 @@ pi -e ./dist/index.js
 ~/Pictures/animation.gif
 file:///Users/me/Pictures/photo%20one.webp
 Compare ./overview.png, then ./detail.png.
+![overview](./overview.png)
+--image=./photo.jpg
 './overview.png''./detail.png'
 ```
 
@@ -69,7 +71,7 @@ Finder에서 파일을 끌어다 놓을 때 경로에 `comappleCloudDocs`가 들
 
 이미지 디코딩이 끝날 때까지 잠시 기다리세요. 남길 초안이 있다면 따로 저장한 뒤 빈 편집기에서 `/img-preview-status`를 실행하세요. 확장이 켜져 있는지, 목록에 오른 이미지 수, 마지막 디코딩 결과와 대체 경로 사용 여부를 확인할 수 있습니다. 로컬 경로나 파일명은 출력하지 않습니다.
 
-파일 내용으로 이미지 형식을 판별합니다. PNG, JPEG, 정적 WebP, GIF의 첫 프레임을 지원합니다. SVG, HEIC, 애니메이션 WebP 등 지원하지 않는 파일이나 읽을 수 없는 파일은 건너뜁니다. JPEG의 EXIF 방향 정보는 적용하지 않습니다.
+파일 내용으로 이미지 형식을 판별합니다. PNG, JPEG(EXIF 방향 정보 자동 반영), 정적 WebP, GIF의 첫 프레임을 지원합니다. SVG, HEIC, 애니메이션 WebP 등 지원하지 않는 파일이나 읽을 수 없는 파일은 건너뜁니다.
 
 ## 렌더링 방식
 
