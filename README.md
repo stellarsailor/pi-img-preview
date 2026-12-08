@@ -58,6 +58,8 @@ Up to four images get labels. When **F8** opens a preview, its label scrolls int
 ~/Pictures/animation.gif
 file:///Users/me/Pictures/photo%20one.webp
 Compare ./overview.png, then ./detail.png.
+![overview](./overview.png)
+--image=./photo.jpg
 './overview.png''./detail.png'
 ```
 
@@ -69,7 +71,7 @@ For the specific `comappleCloudDocs` spelling sometimes produced by a Finder dro
 
 Give the preview time to decode. Save any draft text you want to keep, then run `/img-preview-status` from an empty editor. It reports whether the extension is enabled, how many images are listed, and the last decode result, including whether it used a fallback path. It does not include local paths or filenames.
 
-The extension identifies image formats by file contents. It supports PNG, JPEG, static WebP, and the first frame of GIF files. SVG, HEIC, animated WebP, and unsupported or unreadable files are skipped. JPEG EXIF orientation is not applied.
+The extension identifies image formats by file contents. It supports PNG, JPEG (with EXIF orientation applied), static WebP, and the first frame of GIF files. SVG, HEIC, animated WebP, and unsupported or unreadable files are skipped.
 
 ## How it renders
 

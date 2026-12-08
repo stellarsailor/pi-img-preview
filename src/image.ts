@@ -40,7 +40,8 @@ export function createImageLoader(background: RGB) {
     skips.delete(path);
   }
 
-  async function decode(path: string, stamp: string): Promise<Raster | undefined> {
+  async function decode(path: string, stamp: string, signal?: AbortSignal): Promise<Raster | undefined> {
+    if (signal?.aborted) return undefined;
     const worker = new Worker(new URL("./image-worker.js", import.meta.url), {
       // /reload can retain parent modules while workers load freshly rebuilt files.
       workerData: { path, stamp, background, edge: LIMITS.sourceEdge },
@@ -56,8 +57,15 @@ export function createImageLoader(background: RGB) {
     workers.add(worker);
     try {
       return await new Promise<Raster | undefined>((resolve) => {
-        const timeout = setTimeout(() => resolve(undefined), LIMITS.decodeMs);
-        const finish = (image?: Raster) => { clearTimeout(timeout); resolve(image); };
+        const onAbort = () => finish();
+        const timeout = setTimeout(() => finish(), LIMITS.decodeMs);
+        const finish = (image?: Raster) => {
+          clearTimeout(timeout);
+          signal?.removeEventListener("abort", onAbort);
+          resolve(image);
+        };
+        signal?.addEventListener("abort", onAbort, { once: true });
+        if (signal?.aborted) { finish(); return; }
         worker.once("message", (value: unknown) => finish(isRaster(value) ? value : undefined));
         worker.once("error", () => finish());
         worker.once("exit", () => finish());
@@ -69,11 +77,12 @@ export function createImageLoader(background: RGB) {
   }
 
   return {
-    async load(path: string): Promise<Raster | undefined> {
-      if (disposed || !isAbsolute(path) || path.includes("\0")) return undefined;
+    async load(path: string, signal?: AbortSignal): Promise<Raster | undefined> {
+      if (disposed || signal?.aborted || !isAbsolute(path) || path.includes("\0")) return undefined;
       try {
         const file = await stat(path);
-        if (disposed || !file.isFile() || file.size < 1 || file.size > LIMITS.fileBytes) {
+        if (disposed || signal?.aborted) return undefined;
+        if (!file.isFile() || file.size < 1 || file.size > LIMITS.fileBytes) {
           forget(path);
           return undefined;
         }
@@ -88,15 +97,15 @@ export function createImageLoader(background: RGB) {
           return undefined;
         }
         forget(path);
-        const image = await decode(path, stamp);
-        if (disposed) return undefined;
+        const image = await decode(path, stamp, signal);
+        if (disposed || signal?.aborted) return undefined;
         // A path can be replaced while the worker is decoding its open file.
-        if (fileStamp(await stat(path)) !== stamp || disposed) return undefined;
+        if (fileStamp(await stat(path)) !== stamp || disposed || signal?.aborted) return undefined;
         if (image) remember(rasters, path, { stamp, image }, LIMITS.cacheEntries);
         else remember(skips, path, stamp, LIMITS.candidates);
         return image;
       } catch {
-        forget(path);
+        if (!signal?.aborted) forget(path);
         return undefined;
       }
     },

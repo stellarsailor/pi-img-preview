@@ -45,17 +45,56 @@ export function renderHalfBlocks(image: Raster, mode: ColorMode, background: RGB
   columns: number, rows: number): string[] {
   const size = fitDimensions(image.width, image.height, columns, rows);
   if (image.pixels.length !== image.width * image.height * 4) throw new Error("Invalid RGBA raster");
+  const srcWidth = image.width;
+  const srcHeight = image.height;
+  const dstWidth = size.width;
+  const dstHeight = size.height;
+  const pixels = image.pixels;
+  const bgR = background[0], bgG = background[1], bgB = background[2];
+  const sameSize = srcWidth === dstWidth && srcHeight === dstHeight;
+
   const pixel = (x: number, y: number): RGB => {
-    if (y >= size.height) return background;
-    const sx = Math.min(image.width - 1, Math.floor((x + 0.5) * image.width / size.width));
-    const sy = Math.min(image.height - 1, Math.floor((y + 0.5) * image.height / size.height));
-    return compositePixel(image.pixels, (sy * image.width + sx) * 4, background);
+    if (y >= dstHeight) return background;
+    if (sameSize) return compositePixel(pixels, (y * srcWidth + x) * 4, background);
+    const x0 = (x * srcWidth) / dstWidth;
+    const x1 = ((x + 1) * srcWidth) / dstWidth;
+    const y0 = (y * srcHeight) / dstHeight;
+    const y1 = ((y + 1) * srcHeight) / dstHeight;
+    const sxStart = Math.floor(x0);
+    const sxEnd = Math.min(srcWidth - 1, Math.ceil(x1) - 1);
+    const syStart = Math.floor(y0);
+    const syEnd = Math.min(srcHeight - 1, Math.ceil(y1) - 1);
+
+    let r = 0, g = 0, b = 0, totalWeight = 0;
+    for (let sy = syStart; sy <= syEnd; sy++) {
+      const overlapY = Math.min(y1, sy + 1) - Math.max(y0, sy);
+      if (overlapY <= 0) continue;
+      const rowOffset = sy * srcWidth;
+      for (let sx = sxStart; sx <= sxEnd; sx++) {
+        const overlapX = Math.min(x1, sx + 1) - Math.max(x0, sx);
+        if (overlapX <= 0) continue;
+        const weight = overlapX * overlapY;
+        const offset = (rowOffset + sx) * 4;
+        const alpha = pixels[offset + 3]! / 255;
+        const invAlpha = 1 - alpha;
+        r += (pixels[offset]! * alpha + bgR * invAlpha) * weight;
+        g += (pixels[offset + 1]! * alpha + bgG * invAlpha) * weight;
+        b += (pixels[offset + 2]! * alpha + bgB * invAlpha) * weight;
+        totalWeight += weight;
+      }
+    }
+    if (totalWeight === 0) return background;
+    return [
+      Math.round(r / totalWeight),
+      Math.round(g / totalWeight),
+      Math.round(b / totalWeight),
+    ];
   };
   const lines: string[] = [];
-  for (let y = 0; y < size.height; y += 2) {
+  for (let y = 0; y < dstHeight; y += 2) {
     let line = RESET;
     let previous = "";
-    for (let x = 0; x < size.width; x++) {
+    for (let x = 0; x < dstWidth; x++) {
       const colors = `${color(pixel(x, y), true, mode)};${color(pixel(x, y + 1), false, mode)}`;
       if (colors !== previous) line += `\x1b[${colors}m`;
       line += "▀";

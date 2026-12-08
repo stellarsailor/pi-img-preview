@@ -69,7 +69,7 @@ Compare ./overview.png, then ./detail.png.
 
 先等待图片解码。如果有需要保留的草稿，请先另行保存，然后在空白编辑器里运行 `/img-preview-status`。该命令会报告扩展是否启用、已列出的图片数量，以及上一次解码的结果，包括是否用了备用路径。它不会显示本地路径或文件名。
 
-图片格式根据文件内容判断。支持 PNG、JPEG、静态 WebP 和 GIF 的第一帧。SVG、HEIC、动态 WebP 等不支持的格式及无法读取的文件会被跳过。不会按 JPEG 的 EXIF 方向信息调整图片。
+图片格式根据文件内容判断。支持 PNG、JPEG（自动应用 EXIF 方向信息）、静态 WebP 和 GIF 的第一帧。SVG、HEIC、动态 WebP 等不支持的格式及无法读取的文件会被跳过。
 
 ## 渲染方式
 

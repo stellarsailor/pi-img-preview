@@ -69,7 +69,7 @@ Ao arrastar um arquivo do Finder, o caminho às vezes contém `comappleCloudDocs
 
 Aguarde a decodificação da imagem. Se quiser manter o rascunho, salve-o antes de executar `/img-preview-status` no editor vazio. O comando informa se a extensão está ativa, quantas imagens estão na lista e o resultado da última decodificação, incluindo se um caminho alternativo foi usado. Não exibe caminhos locais nem nomes de arquivos.
 
-A extensão identifica o formato da imagem pelo conteúdo do arquivo. Aceita PNG, JPEG, WebP estático e o primeiro quadro de arquivos GIF. SVG, HEIC, WebP animado e outros arquivos incompatíveis ou ilegíveis são ignorados. A orientação EXIF dos arquivos JPEG não é aplicada.
+A extensão identifica o formato da imagem pelo conteúdo do arquivo. Aceita PNG, JPEG (com orientação EXIF aplicada), WebP estático e o primeiro quadro de arquivos GIF. SVG, HEIC, WebP animado e outros arquivos incompatíveis ou ilegíveis são ignorados.
 
 ## Como a prévia é renderizada
 
