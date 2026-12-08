@@ -85,12 +85,15 @@ describe("local path detection", () => {
       "/work/my image.png", "/home/test/photo.gif", "/image.webp", "/work/image.jpeg",
     ]);
     expect(detect("file:///tmp/My%20photo.png file://localhost/tmp/other.png")).toEqual(["/tmp/My photo.png", "/tmp/other.png"]);
+    expect(detect("FILE:///tmp/My%20photo.png File://LOCALHOST/tmp/other.png")).toEqual(["/tmp/My photo.png", "/tmp/other.png"]);
+    expect(detect("FILE:///tmp/My photo.png")).toEqual(["/tmp/My photo.png"]);
+    expect(detect("/tmp/first.png FILE:///tmp/extensionless")).toEqual(["/tmp/first.png", "/tmp/extensionless"]);
     expect(detect("./extensionless /tmp/image.data")).toEqual(["/work/extensionless", "/tmp/image.data"]);
   });
 
   it("deduplicates paths, limits candidates, and rejects remote URLs and control characters", () => {
     expect(detect("a.png ./a.png @a.png")).toEqual(["/work/a.png"]);
-    expect(detect("https://example.com/a.png file://remote/tmp/a.png data:image/png;base64,AAAA")).toEqual([]);
+    expect(detect("https://example.com/a.png HTTPS://example.com/b.png file://remote/tmp/a.png FILE://remote/tmp/b.png data:image/png;base64,AAAA")).toEqual([]);
     expect(detect("file:///tmp/a%00.png /tmp/a\u001b.png")).toEqual([]);
     expect(detect("a".repeat(LIMITS.editorChars + 1))).toEqual([]);
     expect(detect(Array.from({ length: 100 }, (_, n) => `${n}.png`).join(" "))).toHaveLength(LIMITS.candidates);

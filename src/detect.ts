@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { LIMITS } from "./config.js";
 
 const IMAGE_NAME = /\.(?:png|jpe?g|webp|gif)([.,!?;:)\]}]*)$/i;
-const EXPLICIT_PATH = /^(?:\/|\.{1,2}\/|~\/|file:\/\/|[^\s:]+\/)/;
+const EXPLICIT_PATH = /^(?:\/|\.{1,2}\/|~\/|file:\/\/|[^\s:]+\/)/i;
 
 export function withoutImagePunctuation(path: string): string | undefined {
   const punctuation = IMAGE_NAME.exec(path)?.[1];
@@ -84,7 +84,7 @@ export function detectImagePaths(text: string, cwd: string, home: string = homed
       !/\/(["'`])[^"'`]*\1(?:\/|$)/.test(raw);
     const rawPath = EXPLICIT_PATH.test(raw) && IMAGE_NAME.test(raw) &&
       tokens.filter((token) => IMAGE_NAME.test(token)).length <= 1 &&
-      !tokens.slice(1).some((token) => /^@?(?:\/|\.{1,2}\/|~\/|file:\/\/)/.test(token)) &&
+      !tokens.slice(1).some((token) => /^@?(?:\/|\.{1,2}\/|~\/|file:\/\/)/i.test(token)) &&
       (finderPath || !/["'`\\]/.test(raw));
     for (const candidate of rawPath ? [raw] : tokens) {
       add(candidate);
