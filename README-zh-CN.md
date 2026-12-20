@@ -4,7 +4,7 @@
 
 无需终端图形协议，即可在 [Pi 编程助手](https://pi.dev) 的编辑器上方预览本地图片。草稿中的图片路径会以标签的形式集中显示在一行。按 **F8** 打开预览，或在 Pi 的全屏模式下点击标签。
 
-**状态：** 0.1.1 已发布到 npm。支持 macOS 和 Linux，需要 Node.js 22.19 或更新版本。基于 Pi 1.5.2 开发。本扩展不支持 Windows 原生路径格式。
+**状态：** 0.2.0 已发布到 npm。支持 macOS 和 Linux，需要 Node.js 22.19 或更新版本。基于 Pi 1.5.2 开发。本扩展不支持 Windows 原生路径格式。
 
 ## 安装
 
@@ -58,6 +58,8 @@ pi -e ./dist/index.js
 ~/Pictures/animation.gif
 file:///Users/me/Pictures/photo%20one.webp
 Compare ./overview.png, then ./detail.png.
+![overview](./overview.png)
+--image=./photo.jpg
 './overview.png''./detail.png'
 ```
 

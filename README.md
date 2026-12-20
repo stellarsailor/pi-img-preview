@@ -4,7 +4,7 @@
 
 Preview local images above the [Pi coding agent](https://pi.dev) editor without a terminal graphics protocol. Image paths in your draft appear as labels on a single row. Press **F8** to open a preview, or click a label in Pi's fullscreen mode.
 
-**Status:** 0.1.1 is published on npm. Targets macOS and Linux with Node.js 22.19+; developed against Pi 1.5.2. Native Windows paths are not supported by this extension.
+**Status:** 0.2.0 is published on npm. Targets macOS and Linux with Node.js 22.19+; developed against Pi 1.5.2. Native Windows paths are not supported by this extension.
 
 ## Install
 

@@ -4,7 +4,7 @@
 
 Previsualiza imágenes locales encima del editor del [agente de programación Pi](https://pi.dev) sin depender de un protocolo gráfico del terminal. Las rutas de imágenes del borrador aparecen como etiquetas en una sola fila. Pulsa **F8** para abrir una vista previa o haz clic en una etiqueta en el modo de pantalla completa.
 
-**Estado:** la versión 0.1.1 está disponible en npm. Funciona en macOS y Linux y requiere Node.js 22.19 o posterior. Se desarrolló con Pi 1.5.2 y no admite el formato nativo de rutas de Windows.
+**Estado:** la versión 0.2.0 está disponible en npm. Funciona en macOS y Linux y requiere Node.js 22.19 o posterior. Se desarrolló con Pi 1.5.2 y no admite el formato nativo de rutas de Windows.
 
 ## Instalación
 
@@ -58,6 +58,8 @@ Se muestran etiquetas para un máximo de cuatro imágenes. Al abrir una vista pr
 ~/Pictures/animation.gif
 file:///Users/me/Pictures/photo%20one.webp
 Compare ./overview.png, then ./detail.png.
+![overview](./overview.png)
+--image=./photo.jpg
 './overview.png''./detail.png'
 ```
 

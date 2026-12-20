@@ -4,7 +4,7 @@
 
 ターミナル固有のグラフィックスプロトコルを使わずに、[Pi コーディングエージェント](https://pi.dev) のエディター上部でローカル画像をプレビューできます。下書き内の画像パスは 1 行のラベルとして並びます。**F8** を押すか、Pi の全画面モードでラベルをクリックするとプレビューが開きます。
 
-**ステータス:** 0.1.1 は npm で公開済みです。macOS と Linux に対応し、Node.js 22.19 以上が必要です。Pi 1.5.2 を使って開発しました。Windows 固有のパス表記には対応していません。
+**ステータス:** 0.2.0 は npm で公開済みです。macOS と Linux に対応し、Node.js 22.19 以上が必要です。Pi 1.5.2 を使って開発しました。Windows 固有のパス表記には対応していません。
 
 ## インストール
 
@@ -58,6 +58,8 @@ pi -e ./dist/index.js
 ~/Pictures/animation.gif
 file:///Users/me/Pictures/photo%20one.webp
 Compare ./overview.png, then ./detail.png.
+![overview](./overview.png)
+--image=./photo.jpg
 './overview.png''./detail.png'
 ```
 

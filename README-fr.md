@@ -4,7 +4,7 @@
 
 Prévisualisez des images locales au-dessus de l'éditeur de l'[agent de programmation Pi](https://pi.dev), sans protocole graphique propre au terminal. Les chemins d'images dans votre brouillon s'affichent sous forme d'étiquettes sur une seule ligne. Appuyez sur **F8** pour ouvrir un aperçu ou cliquez sur une étiquette en mode plein écran.
 
-**État :** la version 0.1.1 est disponible sur npm. L'extension fonctionne sous macOS et Linux et nécessite Node.js 22.19 ou une version ultérieure. Elle a été développée avec Pi 1.5.2 et ne prend pas en charge la syntaxe native des chemins Windows.
+**État :** la version 0.2.0 est disponible sur npm. L'extension fonctionne sous macOS et Linux et nécessite Node.js 22.19 ou une version ultérieure. Elle a été développée avec Pi 1.5.2 et ne prend pas en charge la syntaxe native des chemins Windows.
 
 ## Installation
 
@@ -58,6 +58,8 @@ Jusqu'à quatre images sont représentées par des étiquettes. Quand **F8** ouv
 ~/Pictures/animation.gif
 file:///Users/me/Pictures/photo%20one.webp
 Compare ./overview.png, then ./detail.png.
+![overview](./overview.png)
+--image=./photo.jpg
 './overview.png''./detail.png'
 ```
 

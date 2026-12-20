@@ -1,6 +1,6 @@
 {
   "name": "pi-img-preview",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Local image previews above the Pi coding agent editor, opened by keyboard or mouse.",
   "type": "module",
   "license": "MIT",
@@ -16,7 +16,14 @@
   "engines": {
     "node": ">=22.19.0"
   },
-  "keywords": ["pi-package", "pi-extension", "terminal", "image", "thumbnail", "ansi"],
+  "keywords": [
+    "pi-package",
+    "pi-extension",
+    "terminal",
+    "image",
+    "thumbnail",
+    "ansi"
+  ],
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -39,7 +46,9 @@
     "CHANGELOG.md"
   ],
   "pi": {
-    "extensions": ["./dist/index.js"]
+    "extensions": [
+      "./dist/index.js"
+    ]
   },
   "scripts": {
     "build": "tsc",

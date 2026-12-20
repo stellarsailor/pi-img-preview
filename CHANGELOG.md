@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-19
 
 - Recognize Markdown image and link targets (`![alt](./shot.png)`, `[see](/tmp/a.png)`), parenthesized/bracketed/angle-bracketed paths, CLI flags and `key=value` assignments (`--image=/tmp/a.png`, `src="./a.png"`), and case-insensitive `file://` schemes.
 - Replace nearest-neighbor point sampling in `renderHalfBlocks` with area-weighted box resampling so thin UI lines and text strokes stay visible when downscaling screenshots.

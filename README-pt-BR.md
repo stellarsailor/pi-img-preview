@@ -4,7 +4,7 @@
 
 Veja prévias de imagens locais acima do editor do [agente de programação Pi](https://pi.dev), sem precisar de um protocolo gráfico do terminal. Os caminhos de imagens no rascunho aparecem como rótulos em uma única linha. Pressione **F8** para abrir uma prévia ou clique em um rótulo no modo de tela cheia do Pi.
 
-**Status:** a versão 0.1.1 está disponível no npm. A extensão é compatível com macOS e Linux e requer Node.js 22.19 ou posterior. Foi desenvolvida com o Pi 1.5.2 e não aceita o formato nativo de caminhos do Windows.
+**Status:** a versão 0.2.0 está disponível no npm. A extensão é compatível com macOS e Linux e requer Node.js 22.19 ou posterior. Foi desenvolvida com o Pi 1.5.2 e não aceita o formato nativo de caminhos do Windows.
 
 ## Instalação
 
@@ -58,6 +58,8 @@ São exibidos rótulos para até quatro imagens. Ao abrir uma prévia com **F8**
 ~/Pictures/animation.gif
 file:///Users/me/Pictures/photo%20one.webp
 Compare ./overview.png, then ./detail.png.
+![overview](./overview.png)
+--image=./photo.jpg
 './overview.png''./detail.png'
 ```
 
